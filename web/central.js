@@ -87,6 +87,36 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
+  // Filtro de uma lista de opções (ex.: impressoras do servidor): esconde as que não têm
+  // o texto no nome ou na descrição, sem acento nem maiúsculas; as marcadas continuam à vista
+  var semAcento = function (t) {
+    return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  };
+  document.querySelectorAll("[data-filtrar]").forEach(function (campo) {
+    var lista = document.getElementById(campo.dataset.filtrar);
+    if (!lista) return;
+    var opcoes = Array.prototype.slice.call(lista.querySelectorAll("label.opcao"));
+    var vazio = lista.querySelector("[data-filtro-vazio]");
+    var total = campo.parentNode.querySelector("[data-filtro-total]");
+    var filtrar = function () {
+      var termos = semAcento(campo.value.trim()).split(/\s+/).filter(Boolean);
+      var vistas = 0;
+      opcoes.forEach(function (o) {
+        var texto = semAcento(o.textContent);
+        var marcada = o.querySelector("input:checked");
+        var mostra = marcada || termos.every(function (t) { return texto.indexOf(t) >= 0; });
+        o.hidden = !mostra;
+        if (mostra) vistas++;
+      });
+      if (vazio) vazio.hidden = vistas > 0;
+      if (total) total.textContent = termos.length ? vistas + " de " + opcoes.length : opcoes.length + " impressoras";
+    };
+    campo.addEventListener("input", filtrar);
+    // Enter no campo não envia o formulário (instalaria as marcadas sem querer)
+    campo.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+    filtrar();
+  });
+
   // Formulário de uma opção só (ex.: "Não mostrar mais ao entrar"): grava ao marcar
   document.querySelectorAll("form[data-auto] input[type=checkbox]").forEach(function (c) {
     c.addEventListener("change", function () { c.form.submit(); });

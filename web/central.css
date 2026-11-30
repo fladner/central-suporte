@@ -134,3 +134,7 @@ pre.saida:empty { display: none; }
 /* Campo com botão Copiar (Instalador de Tokens: caminho do CryptoID para a Web PKI) */
 .copiar { display: flex; gap: .5rem; align-items: stretch; flex-wrap: wrap; }
 .copiar input { flex: 1 1 20rem; min-width: 0; padding: 9px 11px; border: 1px solid var(--borda); border-radius: 8px; font-family: monospace; font-size: .95em; }
+.filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; }
+.filtro label { font-weight: 600; }
+.filtro input { flex: 1 1 260px; max-width: 440px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; font: inherit; background: var(--cartao); color: inherit; }
+label.opcao[hidden] { display: none; }

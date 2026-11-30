@@ -30,8 +30,14 @@
   </form>
   {{else if .Filas}}
   <form method="post" action="/pagina/impressoras/iniciar">
-    <fieldset>
+    <div class="filtro">
+      <label for="filtro-filas">Procurar impressora</label>
+      <input id="filtro-filas" type="search" placeholder="Nome ou descrição, ex.: astin, e52645" autocomplete="off" data-filtrar="filas-servidor" autofocus>
+      <small class="secundario" data-filtro-total aria-live="polite"></small>
+    </div>
+    <fieldset id="filas-servidor">
       <legend>Impressoras de {{.Servidor}}</legend>
+      <p class="secundario" data-filtro-vazio hidden>Nenhuma impressora com esse nome.</p>
       {{range .Filas}}
       <label class="opcao"><input type="checkbox" name="fila" value="{{.Nome}}">
         <span>{{.Nome}}</span>{{if .Descricao}}<small>{{.Descricao}}</small>{{end}}{{if .Instalada}}<em class="etiqueta">instalada</em>{{end}}</label>
