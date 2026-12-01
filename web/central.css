@@ -118,7 +118,9 @@ pre.saida:empty { display: none; }
 .boas-vindas-exibir { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--borda); }
 .boas-vindas-form .linha input { max-width: 220px; }
 .boas-vindas-form:not(:has(input[name=tipo][value=escola]:checked)) .so-escola,
-.boas-vindas-form:not(:has(input[name=tipo][value=crede]:checked)) .so-crede { display: none; }
+.boas-vindas-form:not(:has(input[name=tipo][value=crede]:checked)) .so-crede,
+.boas-vindas-form:not(:has(input[name=tipo][value=seduc]:checked)) .so-seduc,
+.boas-vindas-form:has(input[name=tipo][value=seduc]:checked) .nao-seduc { display: none; }
 .sobre-topo { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; }
 .sobre-topo img { border-radius: 10px; }
 .sobre-topo h1 { margin: 0; }

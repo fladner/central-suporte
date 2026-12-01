@@ -128,7 +128,7 @@ func soDigitos(s string) string {
 }
 
 // argumentosIdentificacao confere a escola/CREDE e o ambiente do formulário e devolve
-// os argumentos --id do criar_usuarios.sh (nenhum para SEDUC, sem identificação).
+// os argumentos --id do criar_usuarios.sh (a SEDUC, sem usuários, sai antes, com --seduc).
 func argumentosIdentificacao(c *Central, d dadosBoasVindas, r *http.Request) ([]string, error) {
 	switch r.PostFormValue("tipo") {
 	case "seduc":
@@ -193,6 +193,12 @@ var paginaBoasVindas = &Pagina{
 		}
 		if d.Live {
 			return Comando{}, errFormulario("A criação de usuários não funciona no modo de teste (Live). Instale o sistema primeiro.")
+		}
+		// SEDUC: sem usuários locais (o login é pelo AD); só encerra a pós-instalação
+		if r.PostFormValue("tipo") == "seduc" {
+			argv := []string{pkexec, filepath.Join(c.Scripts, "criar_usuarios.sh"), "--seduc"}
+			return Comando{Argv: argv, Limite: 5 * time.Minute, Fim: fimBoasVindas,
+				Mensagem: "Concluindo a configuração do computador..."}, nil
 		}
 		// Na ordem da lista, não na ordem do formulário: o primeiro define o computador.
 		marcados := r.PostForm["usuario"]

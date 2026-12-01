@@ -66,9 +66,9 @@ echo "--- Configurando"
 		return f
 	}
 	for _, f := range []url.Values{
-		{"confirmo": {"sim"}, "tipo": {"seduc"}},
-		{"usuario": {"root"}, "confirmo": {"sim"}, "tipo": {"seduc"}},
-		{"usuario": {"aluno"}, "tipo": {"seduc"}},
+		{"confirmo": {"sim"}, "tipo": {"escola"}},
+		{"usuario": {"root"}, "confirmo": {"sim"}, "tipo": {"escola"}},
+		{"usuario": {"aluno"}, "tipo": {"escola"}},
 		ok,                                   // sem tipo
 		com("tipo", "escola", "inep", "123"), // INEP curto
 		com("tipo", "escola", "inep", "23012345", "ambiente_escola", "LMAT"),                               // sem consultar
@@ -106,7 +106,13 @@ echo "--- Configurando"
 	if b, _ := os.ReadFile(args); string(b) != "--id\ncrede\n05\nINF\n\naluno\n" {
 		t.Errorf("crede: %q", b)
 	}
-	w = postarForm(c, "/pagina/boas-vindas/iniciar", url.Values{"usuario": {"secretaria", "direcao"}, "confirmo": {"sim"}, "tipo": {"seduc"}}, ck)
+	// SEDUC: não cria usuários, mesmo marcados e sem a confirmação
+	w = postarForm(c, "/pagina/boas-vindas/iniciar", url.Values{"usuario": {"aluno"}, "tipo": {"seduc"}}, ck)
+	esperarTarefa(t, c, ck, w.Header().Get("Location"))
+	if b, _ := os.ReadFile(args); string(b) != "--seduc\n" {
+		t.Errorf("seduc: %q", b)
+	}
+	w = postarForm(c, "/pagina/boas-vindas/iniciar", url.Values{"usuario": {"secretaria", "direcao"}, "confirmo": {"sim"}, "tipo": {"crede"}, "crede": {"5"}, "ambiente_crede": {"INF"}}, ck)
 	if w.Code != 303 {
 		t.Fatalf("iniciar: %d %s", w.Code, w.Body.String())
 	}
@@ -115,7 +121,7 @@ echo "--- Configurando"
 	if !e.OK || !strings.Contains(e.Aviso, "Reinicie") {
 		t.Fatalf("estado: %+v", e)
 	}
-	if b, _ := os.ReadFile(args); string(b) != "direcao\nsecretaria\n" {
+	if b, _ := os.ReadFile(args); string(b) != "--id\ncrede\n05\nINF\n\ndirecao\nsecretaria\n" {
 		t.Errorf("ordem: %q", b)
 	}
 	if w := postarForm(c, local+"/reiniciar", nil, ck); w.Code != 204 || !reiniciado {

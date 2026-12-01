@@ -42,7 +42,7 @@
       {{with .Ident.Computador}}<p class="secundario">Identificação atual: <b>{{.}}</b>{{with $.Extra.Ident.Escola}} ({{.}}){{end}}</p>{{end}}
       <label class="opcao"><input type="radio" name="tipo" value="escola"{{if eq $tipo "escola"}} checked{{end}}><span>Escola</span></label>
       <label class="opcao"><input type="radio" name="tipo" value="crede"{{if eq $tipo "crede"}} checked{{end}}><span>CREDE</span></label>
-      <label class="opcao"><input type="radio" name="tipo" value="seduc"{{if eq $tipo "seduc"}} checked{{end}}><span>SEDUC</span><small>sem identificação; o nome vem do primeiro usuário ou do ingresso no AD</small></label>
+      <label class="opcao"><input type="radio" name="tipo" value="seduc"{{if eq $tipo "seduc"}} checked{{end}}><span>SEDUC</span><small>sem identificação e sem usuários locais</small></label>
 
       <div class="so-escola campos">
         <label for="inep">INEP da escola (8 números)</label>
@@ -77,6 +77,12 @@
       <p class="secundario">Se outra máquina da rede já tiver esse nome, o sistema usa mais dígitos do serial.</p>
     </fieldset>
 
+    <div class="so-seduc">
+      <p>Na SEDUC não são criados usuários locais: entre no computador com os usuários do domínio (Active Directory SEDUC). O computador fica com o nome atual (<code>{{$.Computador}}</code>).</p>
+      <p class="secundario">A senha do administrador será solicitada a seguir.</p>
+      <button class="primario" type="submit">Concluir</button>
+    </div>
+    <div class="nao-seduc">
     {{range .Grupos}}
     <fieldset>
       <legend>{{.Nome}}</legend>
@@ -88,10 +94,11 @@
     {{end}}
     <p class="secundario">O <b>primeiro usuário marcado</b>, na ordem da lista, define o tema{{/* e, na SEDUC, o nome do computador */}}.
     Recomenda-se alterar as senhas após o primeiro login.</p>
-    <label class="opcao"><input type="checkbox" name="confirmo" value="sim" required>
+    <label class="opcao"><input type="checkbox" name="confirmo" value="sim">
       <span>Confirmo criar os usuários marcados com a senha padrão (igual ao login).</span></label>
     <p class="secundario">A senha do administrador será solicitada a seguir.</p>
     <button class="primario" type="submit">Criar usuários</button>
+    </div>
   </form>
   {{end}}
   {{end}}{{end}}
