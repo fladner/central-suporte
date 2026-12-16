@@ -47,17 +47,25 @@
       <div class="so-escola campos">
         <label for="inep">INEP da escola (8 números)</label>
         <div class="linha">
-          <input id="inep" name="inep" type="text" inputmode="numeric" maxlength="12" value="{{or (index $.Form "inep") .Ident.INEP}}">
+          <input id="inep" name="inep" type="text" inputmode="numeric" maxlength="12" placeholder="ex.: 23012345" value="{{or (index $.Form "inep") .Ident.INEP}}">
           <button class="botao" type="button" data-consultar-inep="/pagina/boas-vindas/inep">Consultar escola</button>
         </div>
         <input type="hidden" id="inep_conferido" name="inep_conferido" value="{{index $.Form "inep_conferido"}}">
         <p class="secundario" id="escola-encontrada" role="status" aria-live="polite"></p>
+        <p class="secundario sem-inep">Sem o INEP, o computador fica com o nome atual (<code>{{$.Computador}}</code>) e o ambiente não é usado.</p>
+        <div class="com-inep">
         <label for="ambiente_escola">Ambiente</label>
         <select id="ambiente_escola" name="ambiente_escola">
           <option value="">Escolha...</option>
           {{range .AmbientesDe "escola"}}<option value="{{.Sigla}}"{{if eq .Sigla $amb}} selected{{end}}>{{.Nome}} ({{.Sigla}})</option>{{end}}
         </select>
-        <p class="secundario">Nome do computador: <code>INEP-AMBIENTE-</code> e os 4 últimos dígitos do serial, ex.: <code>23012345-LMAT-1234</code>. Sem o INEP, o computador fica com o nome atual (<code>{{$.Computador}}</code>).</p>
+        <div class="so-outros">
+          <label for="descricao_local">Descreva o local (Outros)</label>
+          <input id="descricao_local" name="descricao_local" type="text" maxlength="60" placeholder="ex.: Sala de vídeo" value="{{or (index $.Form "descricao_local") .Ident.Descricao}}">
+          <p class="secundario">A descrição fica só como informação: o nome do computador usa a sigla <code>OUT</code>.</p>
+        </div>
+        </div>
+        <p class="secundario">Nome do computador, sem hífens e com até 15 caracteres: o INEP, o ambiente e os 4 últimos caracteres do serial, ex.: <code>23012345LEI1234</code>.</p>
       </div>
 
       <div class="so-crede campos">
@@ -72,9 +80,9 @@
           <option value="">Escolha...</option>
           {{range .AmbientesDe "crede"}}<option value="{{.Sigla}}"{{if eq .Sigla $amb}} selected{{end}}>{{.Nome}} ({{.Sigla}})</option>{{end}}
         </select>
-        <p class="secundario">Nome do computador: <code>CR</code>, o número da CREDE, o setor e os 4 últimos dígitos do serial, ex.: <code>CR05-INF-1234</code>.</p>
+        <p class="secundario">Nome do computador, sem hífens: <code>CR</code>, o número da CREDE, o setor e os 4 últimos caracteres do serial, ex.: <code>CR05INF1234</code>.</p>
       </div>
-      <p class="secundario">Se outra máquina da rede já tiver esse nome, o sistema usa mais dígitos do serial.</p>
+      <p class="secundario">Se outra máquina da rede já tiver esse nome, o sistema usa outros caracteres do serial.</p>
     </fieldset>
 
     <div class="so-seduc">
@@ -92,10 +100,18 @@
       {{end}}
     </fieldset>
     {{end}}
+    <fieldset>
+      <legend>Outro usuário</legend>
+      <div class="campos">
+        <label for="usuario_outro">Login de um usuário que não está na lista (opcional)</label>
+        <input id="usuario_outro" name="usuario_outro" type="text" maxlength="32" autocapitalize="none" spellcheck="false" placeholder="ex.: laboratorio2" value="{{index $.Form "usuario_outro"}}">
+        <p class="secundario">A senha será igual ao login. Letras minúsculas sem acento, números, <code>-</code> ou <code>_</code>, de 3 a 32, começando por letra. O login não pode já existir no computador.</p>
+      </div>
+    </fieldset>
     <p class="secundario">O <b>primeiro usuário marcado</b>, na ordem da lista, define o tema{{/* e, na SEDUC, o nome do computador */}}.
     Recomenda-se alterar as senhas após o primeiro login.</p>
     <label class="opcao"><input type="checkbox" name="confirmo" value="sim">
-      <span>Confirmo criar os usuários marcados com a senha padrão (igual ao login).</span></label>
+      <span>Confirmo criar os usuários marcados (e o outro, se digitado) com a senha padrão (igual ao login).</span></label>
     <p class="secundario">A senha do administrador será solicitada a seguir.</p>
     <button class="primario" type="submit">Criar usuários</button>
     </div>

@@ -6,10 +6,12 @@ import (
 	"net/http"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Boas-vindas e usuários: a lista de usuários da escola vem do próprio welcome.sh
@@ -34,7 +36,7 @@ type grupoUsuarios struct {
 type ambiente struct{ Tipo, Sigla, Nome string }
 
 // Identificação já gravada (identificacao.conf), para preencher o formulário.
-type identificacao struct{ Tipo, INEP, CREDE, Ambiente, Escola, Computador string }
+type identificacao struct{ Tipo, INEP, CREDE, Ambiente, Escola, Computador, Descricao string }
 
 type dadosBoasVindas struct {
 	Live      bool
@@ -94,7 +96,9 @@ func lerBoasVindas(c *Central) dadosBoasVindas {
 		case l[0] == "AMBIENTE" && len(l) == 4:
 			d.Ambientes = append(d.Ambientes, ambiente{Tipo: l[1], Sigla: l[2], Nome: l[3]})
 		case l[0] == "IDENT" && len(l) == 7:
-			d.Ident = identificacao{Tipo: l[1], INEP: l[2], CREDE: l[3], Ambiente: l[4], Escola: l[5], Computador: l[6]}
+			d.Ident = identificacao{Tipo: l[1], INEP: l[2], CREDE: l[3], Ambiente: l[4], Escola: l[5], Computador: l[6], Descricao: d.Ident.Descricao}
+		case l[0] == "DESCRICAO" && len(l) == 2:
+			d.Ident.Descricao = l[1]
 		}
 	}
 	return d
@@ -118,6 +122,28 @@ func consultarINEP(c *Central, inep string) (situacao, escola string) {
 	return "SEMREDE", ""
 }
 
+// Ambiente "Outros" (ambientes.conf): pede a descrição do local, em texto livre.
+const ambienteOutros = "OUT"
+
+// descricaoLocal: descrição do local em Outros, numa linha, sem os caracteres que o
+// identificacao.conf e a saída do welcome.sh não aceitam, com até 60 letras.
+func descricaoLocal(s string) string {
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case r == '"' || r == '$' || r == '`' || r == '\\' || r == '|':
+			return -1
+		case unicode.IsControl(r):
+			return ' '
+		}
+		return r
+	}, s)
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > 60 {
+		s = strings.TrimSpace(string(r[:60]))
+	}
+	return s
+}
+
 func soDigitos(s string) string {
 	return strings.Map(func(r rune) rune {
 		if r >= '0' && r <= '9' {
@@ -136,7 +162,11 @@ func argumentosIdentificacao(c *Central, d dadosBoasVindas, r *http.Request) ([]
 	case "escola":
 		inep := soDigitos(r.PostFormValue("inep"))
 		if inep == "" {
-			// Sem INEP: cria os usuários e o computador fica com o nome que já tem
+			// Sem INEP: cria os usuários e o computador fica com o nome que já tem; o
+			// ambiente e a descrição não são usados (a página os esconde)
+			if strings.TrimSpace(r.PostFormValue("inep")) != "" {
+				return nil, errFormulario("Informe o INEP da escola (8 números).")
+			}
 			return []string{"--manter-nome"}, nil
 		}
 		if len(inep) != 8 {
@@ -157,7 +187,15 @@ func argumentosIdentificacao(c *Central, d dadosBoasVindas, r *http.Request) ([]
 			return nil, errFormulario("O INEP informado é inválido.")
 		}
 		// SEMREDE: segue só com o INEP; o nome da escola fica em branco
-		return []string{"--id", "escola", inep, sigla, escola}, nil
+		args := []string{"--id", "escola", inep, sigla, escola}
+		if sigla == ambienteOutros {
+			desc := descricaoLocal(r.PostFormValue("descricao_local"))
+			if desc == "" {
+				return nil, errFormulario("Em Outros, descreva o local do computador.")
+			}
+			args = append(args, "--descricao", desc)
+		}
+		return args, nil
 	case "crede":
 		n, err := strconv.Atoi(r.PostFormValue("crede"))
 		if err != nil || n < 1 || n > 20 {
@@ -172,12 +210,32 @@ func argumentosIdentificacao(c *Central, d dadosBoasVindas, r *http.Request) ([]
 	return nil, errFormulario("Escolha onde o computador fica: escola, CREDE ou SEDUC.")
 }
 
+// Login do outro usuário (digitado pelo técnico), como o criar_usuarios.sh aceita;
+// vazio = nenhum. O criar_usuarios.sh confere de novo e recusa o que já existe.
+var loginOutroValido = regexp.MustCompile(`^[a-z][a-z0-9_-]{2,31}$`)
+
+func loginOutro(d dadosBoasVindas, digitado string) (string, error) {
+	l := strings.ToLower(strings.TrimSpace(digitado))
+	if l == "" {
+		return "", nil
+	}
+	if !loginOutroValido.MatchString(l) {
+		return "", errFormulario("Login do outro usuário inválido: use de 3 a 32 letras minúsculas sem acento, números, - ou _, começando por letra.")
+	}
+	if slices.Contains(d.Logins, l) {
+		return "", errFormulario("O login " + l + " já está na lista: marque-o lá em vez de digitar.")
+	}
+	return l, nil
+}
+
 func fimBoasVindas(codigo int, _ map[string]string) ([][2]string, string) {
 	switch {
 	case senhaRecusada(codigo):
 		return nil, "A senha do administrador não foi confirmada. Nenhum usuário foi criado."
 	case codigo == 0:
 		return nil, "Configuração concluída com sucesso! Reinicie o computador para aplicar o nome do computador e o tema."
+	case codigo == 3:
+		return nil, "O outro usuário não foi criado: o login já existe neste computador. Nada foi alterado. Escolha outro login."
 	}
 	return nil, "Erro durante a configuração. Detalhes em " + logUsuarios + "."
 }
@@ -213,8 +271,12 @@ var paginaBoasVindas = &Pagina{
 				logins = append(logins, l)
 			}
 		}
-		if len(logins) == 0 {
-			return Comando{}, errFormulario("Marque pelo menos um usuário para continuar.")
+		outro, err := loginOutro(d, r.PostFormValue("usuario_outro"))
+		if err != nil {
+			return Comando{}, err
+		}
+		if len(logins) == 0 && outro == "" {
+			return Comando{}, errFormulario("Marque pelo menos um usuário ou digite outro para continuar.")
 		}
 		if r.PostFormValue("confirmo") != "sim" {
 			return Comando{}, errFormulario("Confirme que os usuários serão criados com a senha padrão.")
@@ -224,6 +286,9 @@ var paginaBoasVindas = &Pagina{
 			return Comando{}, err
 		}
 		argv := append([]string{pkexec, filepath.Join(c.Scripts, "criar_usuarios.sh")}, ident...)
+		if outro != "" {
+			argv = append(argv, "--outro", outro)
+		}
 		argv = append(argv, logins...)
 		return Comando{Argv: argv, Limite: 30 * time.Minute, Fim: fimBoasVindas,
 			Mensagem: "Criando usuários e configurando o computador..."}, nil

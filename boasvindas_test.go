@@ -21,9 +21,11 @@ func TestPaginaBoasVindas(t *testing.T) {
 fi
 [ "$1" = --listar ] || exit 9
 echo "SISTEMA|Xubuntu 26.04 LTS"
-echo "AMBIENTE|escola|LMAT|Laboratório de Matemática"
+echo "AMBIENTE|escola|LMT|Laboratório de Matemática"
+echo "AMBIENTE|escola|OUT|Outros"
 echo "AMBIENTE|crede|INF|Informática"
-echo "IDENT|escola|23012345||LMAT|EEM Teste|23012345-LMAT-1234"
+echo "IDENT|escola|23012345||LMT|EEM Teste|23012345LMT1234"
+echo "DESCRICAO|Sala de vídeo"
 echo "USUARIO|aluno|Aluno|Laboratório|0"
 echo "USUARIO|direcao|Direção|Núcleo gestor|1"
 echo "USUARIO|secretaria|Secretaria|Núcleo gestor|0"
@@ -47,8 +49,11 @@ echo "--- Configurando"
 	if !strings.Contains(corpo, "<legend>Núcleo gestor</legend>") || !strings.Contains(corpo, "já existe") || !strings.Contains(corpo, "Xubuntu 26.04 LTS") {
 		t.Fatalf("formulário: %s", corpo)
 	}
-	if !strings.Contains(corpo, `value="LMAT" selected`) || !strings.Contains(corpo, "23012345-LMAT-1234") || !strings.Contains(corpo, "CREDE 20") {
+	if !strings.Contains(corpo, `value="LMT" selected`) || !strings.Contains(corpo, "23012345LMT1234") || !strings.Contains(corpo, "CREDE 20") {
 		t.Errorf("identificação no formulário: %s", corpo)
+	}
+	if !strings.Contains(corpo, `name="descricao_local"`) || !strings.Contains(corpo, `value="Sala de vídeo"`) {
+		t.Errorf("descrição do local no formulário: %s", corpo)
 	}
 	// Consulta do INEP (JSON)
 	if w := pedir(c, "GET", "/pagina/boas-vindas/inep?inep=2301-2345", c.endereco, "", ck); !strings.Contains(w.Body.String(), `"escola":"EEM Teste"`) {
@@ -71,32 +76,43 @@ echo "--- Configurando"
 		{"usuario": {"aluno"}, "tipo": {"escola"}},
 		ok,                                   // sem tipo
 		com("tipo", "escola", "inep", "123"), // INEP curto
-		com("tipo", "escola", "inep", "23012345", "ambiente_escola", "LMAT"),                               // sem consultar
-		com("tipo", "escola", "inep", "23012345", "ambiente_escola", "INF", "inep_conferido", "23012345"),  // ambiente da CREDE
-		com("tipo", "escola", "inep", "99999999", "ambiente_escola", "LMAT", "inep_conferido", "99999999"), // não encontrada
+		com("tipo", "escola", "inep", "23012345", "ambiente_escola", "LMT"),                                                          // sem consultar
+		com("tipo", "escola", "inep", "23012345", "ambiente_escola", "INF", "inep_conferido", "23012345"),                            // ambiente da CREDE
+		com("tipo", "escola", "inep", "99999999", "ambiente_escola", "LMT", "inep_conferido", "99999999"),                            // não encontrada
+		com("tipo", "escola", "inep", "23012345", "ambiente_escola", "OUT", "inep_conferido", "23012345", "descricao_local", " |$ "), // Outros sem descrição
+		com("tipo", "crede", "crede", "5", "ambiente_crede", "INF", "usuario_outro", "Lab 2"),                                        // outro inválido
+		com("tipo", "crede", "crede", "5", "ambiente_crede", "INF", "usuario_outro", "secretaria"),                                   // outro já na lista
+		{"confirmo": {"sim"}, "tipo": {"crede"}, "crede": {"5"}, "ambiente_crede": {"INF"}, "usuario_outro": {"  "}},                 // nenhum
 		com("tipo", "crede", "crede", "21", "ambiente_crede", "INF"),
-		com("tipo", "crede", "crede", "05", "ambiente_crede", "LMAT"),
+		com("tipo", "crede", "crede", "05", "ambiente_crede", "LMT"),
 	} {
 		if w := postarForm(c, "/pagina/boas-vindas/iniciar", f, ck); w.Code != 200 || !strings.Contains(w.Body.String(), `class="erro"`) {
 			t.Errorf("%v aceito: %d", f, w.Code)
 		}
 	}
 	// Escola sem internet na hora: segue só com o INEP
-	w = postarForm(c, "/pagina/boas-vindas/iniciar", com("tipo", "escola", "inep", "11111111", "ambiente_escola", "LMAT", "inep_conferido", "11111111"), ck)
+	w = postarForm(c, "/pagina/boas-vindas/iniciar", com("tipo", "escola", "inep", "11111111", "ambiente_escola", "LMT", "inep_conferido", "11111111"), ck)
 	if w.Code != 303 {
 		t.Fatalf("escola sem rede: %d %s", w.Code, w.Body.String())
 	}
 	esperarTarefa(t, c, ck, w.Header().Get("Location"))
-	if b, _ := os.ReadFile(args); string(b) != "--id\nescola\n11111111\nLMAT\n\naluno\n" {
+	if b, _ := os.ReadFile(args); string(b) != "--id\nescola\n11111111\nLMT\n\naluno\n" {
 		t.Errorf("escola sem rede: %q", b)
 	}
-	w = postarForm(c, "/pagina/boas-vindas/iniciar", com("tipo", "escola", "inep", "2301 2345", "ambiente_escola", "LMAT", "inep_conferido", "23012345"), ck)
+	w = postarForm(c, "/pagina/boas-vindas/iniciar", com("tipo", "escola", "inep", "2301 2345", "ambiente_escola", "LMT", "inep_conferido", "23012345"), ck)
 	esperarTarefa(t, c, ck, w.Header().Get("Location"))
-	if b, _ := os.ReadFile(args); string(b) != "--id\nescola\n23012345\nLMAT\nEEM Teste\naluno\n" {
+	if b, _ := os.ReadFile(args); string(b) != "--id\nescola\n23012345\nLMT\nEEM Teste\naluno\n" {
 		t.Errorf("escola: %q", b)
 	}
+	// Outros: a descrição vai limpa, numa linha e com até 60 letras
+	w = postarForm(c, "/pagina/boas-vindas/iniciar", com("tipo", "escola", "inep", "23012345", "ambiente_escola", "OUT", "inep_conferido", "23012345",
+		"descricao_local", "  Sala \"de\" vídeo|$x\n"+strings.Repeat("á", 70)), ck)
+	esperarTarefa(t, c, ck, w.Header().Get("Location"))
+	if b, _ := os.ReadFile(args); string(b) != "--id\nescola\n23012345\nOUT\nEEM Teste\n--descricao\nSala de vídeox "+strings.Repeat("á", 45)+"\naluno\n" {
+		t.Errorf("outros: %q", b)
+	}
 	// Escola sem INEP: cria os usuários e mantém o nome do computador (ambiente ignorado)
-	w = postarForm(c, "/pagina/boas-vindas/iniciar", com("tipo", "escola", "inep", " ", "ambiente_escola", "LMAT"), ck)
+	w = postarForm(c, "/pagina/boas-vindas/iniciar", com("tipo", "escola", "inep", " ", "ambiente_escola", "LMT"), ck)
 	esperarTarefa(t, c, ck, w.Header().Get("Location"))
 	if b, _ := os.ReadFile(args); string(b) != "--manter-nome\naluno\n" {
 		t.Errorf("escola sem INEP: %q", b)
@@ -105,6 +121,17 @@ echo "--- Configurando"
 	esperarTarefa(t, c, ck, w.Header().Get("Location"))
 	if b, _ := os.ReadFile(args); string(b) != "--id\ncrede\n05\nINF\n\naluno\n" {
 		t.Errorf("crede: %q", b)
+	}
+	// Outro usuário, sozinho (CREDE) e junto com os da lista (escola)
+	w = postarForm(c, "/pagina/boas-vindas/iniciar", url.Values{"confirmo": {"sim"}, "tipo": {"crede"}, "crede": {"5"}, "ambiente_crede": {"INF"}, "usuario_outro": {" Lab2 "}}, ck)
+	esperarTarefa(t, c, ck, w.Header().Get("Location"))
+	if b, _ := os.ReadFile(args); string(b) != "--id\ncrede\n05\nINF\n\n--outro\nlab2\n" {
+		t.Errorf("outro na crede: %q", b)
+	}
+	w = postarForm(c, "/pagina/boas-vindas/iniciar", com("tipo", "escola", "inep", " ", "usuario_outro", "lab_3"), ck)
+	esperarTarefa(t, c, ck, w.Header().Get("Location"))
+	if b, _ := os.ReadFile(args); string(b) != "--manter-nome\n--outro\nlab_3\naluno\n" {
+		t.Errorf("outro na escola: %q", b)
 	}
 	// SEDUC: não cria usuários, mesmo marcados e sem a confirmação
 	w = postarForm(c, "/pagina/boas-vindas/iniciar", url.Values{"usuario": {"aluno"}, "tipo": {"seduc"}}, ck)

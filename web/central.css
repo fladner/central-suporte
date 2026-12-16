@@ -120,7 +120,12 @@ pre.saida:empty { display: none; }
 .boas-vindas-form:not(:has(input[name=tipo][value=escola]:checked)) .so-escola,
 .boas-vindas-form:not(:has(input[name=tipo][value=crede]:checked)) .so-crede,
 .boas-vindas-form:not(:has(input[name=tipo][value=seduc]:checked)) .so-seduc,
-.boas-vindas-form:has(input[name=tipo][value=seduc]:checked) .nao-seduc { display: none; }
+.boas-vindas-form:has(input[name=tipo][value=seduc]:checked) .nao-seduc,
+.boas-vindas-form:not(:has(#ambiente_escola option[value=OUT]:checked)) .so-outros { display: none; }
+/* Sem INEP o ambiente e a descrição não são usados (--manter-nome): some com eles */
+.boas-vindas-form:has(#inep:placeholder-shown) .com-inep,
+.boas-vindas-form:not(:has(#inep:placeholder-shown)) .sem-inep { display: none; }
+.boas-vindas-form .so-outros input { width: 100%; max-width: 440px; }
 .sobre-topo { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; }
 .sobre-topo img { border-radius: 10px; }
 .sobre-topo h1 { margin: 0; }
